@@ -1,9 +1,13 @@
 from __future__ import annotations
-from tqdm import tqdm
+
 from pathlib import Path
-from ingestion import Parser, Chunker
-from storage import LanceDBStore, ObsidianGraph, KnowledgeTriple
+
+from tqdm import tqdm
+
 from core import Config
+from ingestion import Chunker, Parser
+from storage import KnowledgeTriple, LanceDBStore, ObsidianGraph
+
 
 class Loader:
     def __init__(self,
