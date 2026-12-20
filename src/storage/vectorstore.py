@@ -74,7 +74,8 @@ class LanceDBStore:
                 doc,
                 dense,
                 sparse,
-                hashlib.sha256(doc.page_content.encode()).hexdigest()
+                #hashlib.sha256(doc.page_content.encode()).hexdigest()
+                doc.metadata['chunk_id']
             )
             for doc, dense, sparse in zip(
                 chunks, out['dense_vecs'], out['lexical_weights']

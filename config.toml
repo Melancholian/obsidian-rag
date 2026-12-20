@@ -1,5 +1,5 @@
 [obsidian]
-obsidian_path = "<your-obsidian-vault-directory>"
+obsidian_path = "/home/taida/Documents/Study/"
 
 [chunker]
 chunk_size=1200
@@ -14,3 +14,10 @@ lance_table="obsidian"
 
 [graph]
 graphml_path = "data/gr.gml"
+
+[llm]
+llm_url="http://localhost:11434/v1"
+api_key="ollama"
+model="qwen2.5:3b"
+temperature=0.1
+max_tokens=512

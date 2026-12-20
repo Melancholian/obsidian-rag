@@ -33,3 +33,9 @@ build-backend = "uv_build"
 module-root = "src"
 module-name = ""
 namespace = true
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+]

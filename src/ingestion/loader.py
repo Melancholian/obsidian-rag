@@ -6,7 +6,7 @@ from tqdm import tqdm
 
 from core import Config
 from ingestion import Chunker, Parser
-from storage import KnowledgeTriple, LanceDBStore, ObsidianGraph
+from storage import NoteLink, LanceDBStore, ObsidianGraph
 
 
 class Loader:
@@ -53,24 +53,20 @@ class Loader:
         ):
             batch = documents[i:i + self.batch_size]
             chunks = self.chunker.split_documents(batch)
-            try:
-                self.vectorstore.add_notes(chunks)
-            except Exception as e:
-                print(f'Batch {i} error!')
-                print(e)
-                break
+            self.vectorstore.add_notes(chunks)
 
-            # TODO: Links to sub-chunks
-            # Links not from source, but from chunks. Better to another chunks.
+            # TODO: Resolve links and target_headings!
             for chunk in chunks:
-                source = chunk.metadata['source'] # REDO
+                chunk_id = chunk.metadata['chunk_id']
+                source = chunk.metadata['source']
                 links = chunk.metadata['links']
                 for link in links:
-                    self.graph.add_triple(
-                        KnowledgeTriple(
+                    self.graph.add_link(
+                        NoteLink(
                             source,
-                            'links_to',
-                            link
+                            link,
+                            chunk_id,
+                            '',
                         )
                     )
         self.graph.write_to_gml(str(self.graph_path))
