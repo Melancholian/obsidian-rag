@@ -3,6 +3,9 @@ from tqdm import tqdm
 from langchain_text_splitters import MarkdownHeaderTextSplitter, RecursiveCharacterTextSplitter
 
 from core.ids import make_chunk_id
+import logging
+
+logger = logging.getLogger(__name__)
 
 class Chunker:
     def __init__(self, chunk_size=1200, chunk_overlap=150) -> None:
@@ -60,6 +63,7 @@ class Chunker:
         return clean_text, list(extracted_links)
 
     def split_document(self, document):
+        logger.debug('Spliting %s...', document.metadata['source'])
         total_chunks = []
 
         sections = self.markdown_splitter.split_text(
@@ -80,9 +84,13 @@ class Chunker:
                 chunk.metadata['chunk_id'] = make_chunk_id(
                     chunk.metadata['source'], chunk.page_content
                 )
+                logger.debug('Chunk %s with %d links', chunk.metadata['chunk_id'], len(links))
+                for link in links:
+                    logger.debug('Extracted link to %s', link)
 
                 total_chunks.append(chunk)
 
+        logger.debug('Split %s into %d chunks', document.metadata['source'], len(total_chunks))
         return total_chunks
 
     def split_documents(self, documents):
@@ -92,4 +100,5 @@ class Chunker:
             chunks = self.split_document(document)
             total_chunks.extend(chunks)
 
+        logger.info('Split %d documents into %d chunks', len(documents), len(total_chunks))
         return total_chunks

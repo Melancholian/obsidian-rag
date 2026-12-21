@@ -3,6 +3,9 @@ import yaml
 from pathlib import Path
 from tqdm import tqdm
 from langchain_core.documents import Document
+import logging
+
+logger = logging.getLogger(__name__)
 
 class Parser:
     def __init__(self, dir_path: str | Path) -> None:
@@ -41,12 +44,14 @@ class Parser:
 
     def load_notes(self, dir_path: str | Path = '') -> list[Document]:
         dir_path = Path(dir_path).expanduser() if dir_path else self.dir_path
+        logger.info('Loading files from %s...', dir_path)
 
         md_files = (
             p for p in dir_path.rglob('*.md')
             if not any(part.startswith('.') for part in p.parts)
             and not p.name.endswith('.excalidraw.md')
         )
+        logger.debug('Discarding hidden paths and excalidraw notes')
 
         for path in tqdm(md_files, desc='Parsing obsidian vault', disable=True):
             text = path.read_text(
@@ -60,24 +65,14 @@ class Parser:
                     metadata={
                         'source': self.get_relative_path(path),
                         'title': path.stem, # TODO: remove, add unique chunk titles for graph
-                        # 'links': links,
                         **frontmatter_metadata
                     },
                 )
             )
+            logger.debug('Parsed %s', self.get_relative_path(path))
 
+        logger.info(f'Loaded {len(self.documents)} documents')
         return self.documents
-
-    def parse_note(self, path: Path) -> Document:
-        text = path.read_text(encoding='utf-8')
-        text, frontmatter_metadata = self.parse_frontmatter(text)
-
-        return Document(
-            page_content=text,
-            metadata={
-                # TODO
-            }
-        )
 
     def get_documents(self) -> list[Document]:
         return self.documents

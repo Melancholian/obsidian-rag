@@ -37,5 +37,15 @@ namespace = true
 [dependency-groups]
 dev = [
     "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
     "ruff>=0.17.8",
+]
+
+[tool.ruff]
+line-length = 79
+
+[tool.ruff.lint]
+select = [
+    "E", "F", "I", "UP", "B",
+    "G", "LOG"
 ]

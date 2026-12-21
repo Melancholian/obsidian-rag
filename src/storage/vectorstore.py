@@ -7,6 +7,9 @@ import hashlib
 from FlagEmbedding import BGEM3FlagModel
 from langchain_core.documents import Document
 from pathlib import Path
+import logging
+
+logger = logging.getLogger(__name__)
 
 class LanceDBStore:
     def __init__(
@@ -66,6 +69,7 @@ class LanceDBStore:
 
     def add_notes(self, chunks: list[Document]) -> None:
         if not chunks:
+            logger.debug('No notes added to %s', self.table_name)
             return
 
         out = self._encode([c.page_content for c in chunks])
@@ -81,14 +85,17 @@ class LanceDBStore:
                 chunks, out['dense_vecs'], out['lexical_weights']
             )
         ]
+        logger.debug('Connecting to LanceDB at %s...', self.uri)
         db = self._connect()
         if self.table_name in db.list_tables().tables:
             db.open_table(self.table_name).add(rows)
+            logger.info('%d rows added to %s LanceDB table', len(rows), self.table_name)
         else:
             table = pa.Table.from_pylist(
                 rows, schema=self._schema(len(rows[0]['dense']))
             )
             db.create_table(self.table_name, data=table)
+            logger.info('LanceDB table %s created with %d rows added', self.table_name, len(rows))
 
     def _rows_to_documents(self, rows: list[dict]) -> list[Document]:
         return [
