@@ -2,6 +2,8 @@ import re
 from tqdm import tqdm
 from langchain_text_splitters import MarkdownHeaderTextSplitter, RecursiveCharacterTextSplitter
 
+from core.ids import make_chunk_id
+
 class Chunker:
     def __init__(self, chunk_size=1200, chunk_overlap=150) -> None:
         self.chunk_size = chunk_size
@@ -75,6 +77,9 @@ class Chunker:
                 clean_text, links = self.extract_links(chunk.page_content) # After chunking?
                 chunk.page_content = clean_text
                 chunk.metadata['links'] = links
+                chunk.metadata['chunk_id'] = make_chunk_id(
+                    chunk.metadata['source'], chunk.page_content
+                )
 
                 total_chunks.append(chunk)
 

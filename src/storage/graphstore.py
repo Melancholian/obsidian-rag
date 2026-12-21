@@ -1,30 +1,32 @@
-'''
-Networkx wrapper based on langchain-community implementation.
-
-See https://github.com/langchain-ai/langchain-community/blob/7c10a5fa327f6aaaf7c932822a9e5d144891406e/libs/community/langchain_community/graphs/networkx_graph.py
-'''
-
 from __future__ import annotations
 
-from typing import Any, Optional, List
-import networkx as nx
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
-@dataclass
-class KnowledgeTriple:
-    subject: str
-    predicate: str
-    object_: str
+import networkx as nx
+
+
+@dataclass(frozen=True)
+class NoteLink:
+    source: str
+    target: str
+    source_chunk_id: str
+    target_heading: str = ''
+
+    def __post_init__(self) -> None:
+        if not self.source_chunk_id:
+            raise ValueError(f'`source_chunk_id` must be non-empty for \
+                    {self.source} -> {self.target}.')
 
 class ObsidianGraph:
-    def __init__(self, graph: Optional[Any] = None) -> None:
+    def __init__(self, graph: nx.MultiDiGraph | None = None) -> None:
         if graph is not None:
-            if not isinstance(graph, nx.DiGraph):
+            if not isinstance(graph, nx.MultiDiGraph):
                 raise ValueError('Passed in graph is not of correct shape')
             self._graph = graph
         else:
-            self._graph = nx.DiGraph()
+            self._graph = nx.MultiDiGraph()
 
     @classmethod
     def from_gml(cls, gml_path: str | Path) -> ObsidianGraph:
@@ -34,41 +36,73 @@ class ObsidianGraph:
     def write_to_gml(self, path: str) -> None:
         nx.write_gml(self._graph, path)
 
-    def add_triple(self, knowledge_triple: KnowledgeTriple) -> None:
-        '''Add triple to the graph.'''
-        if not self._graph.has_node(knowledge_triple.subject):
-            self._graph.add_node(knowledge_triple.subject)
-        if not self._graph.has_node(knowledge_triple.object_):
-            self._graph.add_node(knowledge_triple.object_)
+    def add_note(self, note: str) -> None:
+        self._graph.add_node(note)
+
+    def add_link(self, link: NoteLink) -> None:
+        self._graph.add_node(link.source)
+        self._graph.add_node(link.target)
+
+        existing = self._graph.get_edge_data(link.source, link.target) or {}
+        for data in existing.values():
+            if (
+                data.get('source_chunk_id', '') == link.source_chunk_id
+                and data.get('target_heading', '') == link.target_heading
+            ):
+                return 
+
         self._graph.add_edge(
-            knowledge_triple.subject,
-            knowledge_triple.object_,
-            relation=knowledge_triple.predicate
+            link.source,
+            link.target,
+            source_chunk_id=link.source_chunk_id,
+            target_heading=link.target_heading,
         )
 
-    def delete_triple(self, knowledge_triple: KnowledgeTriple) -> None:
-        '''Delete a triple from the graph.'''
-        if self._graph.has_edge(knowledge_triple.subject, knowledge_triple.object_):
-            self._graph.remove_edge(knowledge_triple.subject, knowledge_triple.object_)
+    def links(self) -> Iterator[NoteLink]:
+        for source, target, data in self._graph.edges(data=True):
+            yield NoteLink(
+                source=source,
+                target=target,
+                source_chunk_id=data.get('source_chunk', ''),
+                target_heading=data.get('target_heading', ''),
+            )
 
-    def get_entity_knowledge(self, entity: str, depth: int = 1) -> List[str]:
-        '''Get information about an entity.'''
-
-        # TODO: Have more information-specific retrieval methods
-        if not self._graph.has_node(entity):
+    def outgoing_links(self, note: str, source_chunk_id: str = '') -> list[NoteLink]:
+        if not self._graph.has_node(note):
             return []
 
-        results = []
-        for src, sink in nx.dfs_edges(self._graph, entity, depth_limit=depth):
-            relation = self._graph[src][sink]["relation"]
-            results.append(f"{src} {relation} {sink}")
-        return results
+        links: list[NoteLink] = []
+        for _, target, data in self._graph.out_edges(note, data=True):
+            # Filter if source_chunk_id is provided
+            if source_chunk_id and data.get('source_chunk_id', '') != source_chunk_id:
+                continue
+            links.append(
+                NoteLink(
+                    source=note,
+                    target=target,
+                    source_chunk_id=data['source_chunk_id'],
+                    target_heading=data.get('target_heading', ''),
+                )
+            )
 
-    # def build_from_notes(self, notes):
-    #     self._graph.add_triple(
-    #         KnowledgeTriple(
-    #             "1",
-    #             "links_to",
-    #             "2"
-    #         )
-    #     )
+        return links
+
+    def incoming_links(self, note: str, target_heading: str = '') -> list[NoteLink]:
+        if not self._graph.has_node(note):
+            return []
+
+        links: list[NoteLink] = []
+        for source, _, data in self._graph.in_edges(note, data=True):
+            # Filter if target_heading is provided
+            if target_heading and data.get('target_heading', '') != target_heading:
+                continue
+            links.append(
+                NoteLink(
+                    source=source,
+                    target=note,
+                    source_chunk_id=data['source_chunk_id'],
+                    target_heading=data.get('target_heading', ''),
+                )
+            )
+
+        return links
