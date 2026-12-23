@@ -38,9 +38,11 @@ class LanceDBStore:
     def _open_table(self):
         return self._connect().open_table(self.table_name)
 
-    def _row(self, doc: Document, dense, sparse, doc_id: str) -> dict:
+    def _row(self, doc: Document, dense, sparse) -> dict:
         return {
-            'id': doc_id,
+            'id': doc.metadata['chunk_id'],
+            'source': doc.metadata['source'],
+            'chunk_idx': doc.metadata['chunk_idx'],
             'dense': np.asarray(dense, dtype=np.float32).tolist(),
             'sparse': json.dumps({str(k): float(v) for k, v in sparse.items()}),
             'text': doc.page_content,
@@ -51,6 +53,8 @@ class LanceDBStore:
     def _schema(dim: int) -> pa.Schema:
         return pa.schema([
             pa.field('id', pa.string()),
+            pa.field('source', pa.string()),
+            pa.field('chunk_idx', pa.int32()),
             pa.field('dense', pa.list_(pa.float32(), dim)),
             pa.field('sparse', pa.string()),
             pa.field('text', pa.string()),
@@ -78,8 +82,6 @@ class LanceDBStore:
                 doc,
                 dense,
                 sparse,
-                #hashlib.sha256(doc.page_content.encode()).hexdigest()
-                doc.metadata['chunk_id']
             )
             for doc, dense, sparse in zip(
                 chunks, out['dense_vecs'], out['lexical_weights']
