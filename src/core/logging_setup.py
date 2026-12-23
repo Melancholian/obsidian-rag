@@ -41,13 +41,3 @@ def setup_logging(
         logging.getLogger(name).setLevel(logging.WARNING)
 
     return log_path
-
-    # for name in noisy:
-    #     logging.getLogger(name).setLevel(logging.WARNING)
-    #
-    # if keep is not None:
-    #     _prune_old_logs(log_dir, keep)
-    #
-    # return log_path
-
-

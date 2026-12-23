@@ -6,7 +6,7 @@ from tqdm import tqdm
 
 from core import Config
 from ingestion import Chunker, Parser
-from storage import NoteLink, LanceDBStore, ObsidianGraph
+from storage import LanceDBStore, NoteLink, ObsidianGraph
 
 
 class Loader:

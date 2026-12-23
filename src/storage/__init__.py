@@ -1,2 +1,3 @@
-from .vectorstore import LanceDBStore
-from .graphstore import ObsidianGraph, NoteLink
+from .graphstore import NoteLink as NoteLink
+from .graphstore import ObsidianGraph as ObsidianGraph
+from .vectorstore import LanceDBStore as LanceDBStore
