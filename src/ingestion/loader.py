@@ -5,8 +5,10 @@ from pathlib import Path
 from tqdm import tqdm
 
 from core import Config
-from ingestion import Chunker, Parser
 from storage import LanceDBStore, NoteLink, ObsidianGraph
+
+from .chunker import Chunker
+from .parser import Parser
 
 
 class Loader:

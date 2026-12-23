@@ -1,3 +1,5 @@
-from .chunker import Chunker as Chunker
-from .loader import Loader as Loader
-from .parser import Parser as Parser
+from .chunker import Chunker
+from .loader import Loader
+from .parser import Parser
+
+__all__ = ['Chunker', 'Loader', 'Parser']
