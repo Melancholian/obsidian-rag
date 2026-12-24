@@ -1,11 +1,11 @@
 from __future__ import annotations
 
+import logging
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
 import networkx as nx
-import logging
 
 logger = logging.getLogger(__name__)
 
@@ -15,18 +15,21 @@ class NoteLink:
     source: str
     target: str
     source_chunk_id: str
-    target_heading: str = ''
+    target_heading: str = ""
 
     def __post_init__(self) -> None:
         if not self.source_chunk_id:
-            raise ValueError(f'`source_chunk_id` must be non-empty for \
-                    {self.source} -> {self.target}.')
+            raise ValueError(
+                f"`source_chunk_id` must be non-empty for \
+                    {self.source} -> {self.target}."
+            )
+
 
 class ObsidianGraph:
     def __init__(self, graph: nx.MultiDiGraph | None = None) -> None:
         if graph is not None:
             if not isinstance(graph, nx.MultiDiGraph):
-                raise ValueError('Passed in graph is not of correct shape')
+                raise ValueError("Passed in graph is not of correct shape")
             self._graph = graph
         else:
             self._graph = nx.MultiDiGraph()
@@ -49,10 +52,10 @@ class ObsidianGraph:
         existing = self._graph.get_edge_data(link.source, link.target) or {}
         for data in existing.values():
             if (
-                data.get('source_chunk_id', '') == link.source_chunk_id
-                and data.get('target_heading', '') == link.target_heading
+                data.get("source_chunk_id", "") == link.source_chunk_id
+                and data.get("target_heading", "") == link.target_heading
             ):
-                return 
+                return
 
         self._graph.add_edge(
             link.source,
@@ -66,45 +69,55 @@ class ObsidianGraph:
             yield NoteLink(
                 source=source,
                 target=target,
-                source_chunk_id=data.get('source_chunk', ''),
-                target_heading=data.get('target_heading', ''),
+                source_chunk_id=data.get("source_chunk", ""),
+                target_heading=data.get("target_heading", ""),
             )
 
-    def outgoing_links(self, note: str, source_chunk_id: str = '') -> list[NoteLink]:
+    def outgoing_links(
+        self, note: str, source_chunk_id: str = ""
+    ) -> list[NoteLink]:
         if not self._graph.has_node(note):
             return []
 
         links: list[NoteLink] = []
         for _, target, data in self._graph.out_edges(note, data=True):
             # Filter if source_chunk_id is provided
-            if source_chunk_id and data.get('source_chunk_id', '') != source_chunk_id:
+            if (
+                source_chunk_id
+                and data.get("source_chunk_id", "") != source_chunk_id
+            ):
                 continue
             links.append(
                 NoteLink(
                     source=note,
                     target=target,
-                    source_chunk_id=data['source_chunk_id'],
-                    target_heading=data.get('target_heading', ''),
+                    source_chunk_id=data["source_chunk_id"],
+                    target_heading=data.get("target_heading", ""),
                 )
             )
 
         return links
 
-    def incoming_links(self, note: str, target_heading: str = '') -> list[NoteLink]:
+    def incoming_links(
+        self, note: str, target_heading: str = ""
+    ) -> list[NoteLink]:
         if not self._graph.has_node(note):
             return []
 
         links: list[NoteLink] = []
         for source, _, data in self._graph.in_edges(note, data=True):
             # Filter if target_heading is provided
-            if target_heading and data.get('target_heading', '') != target_heading:
+            if (
+                target_heading
+                and data.get("target_heading", "") != target_heading
+            ):
                 continue
             links.append(
                 NoteLink(
                     source=source,
                     target=note,
-                    source_chunk_id=data['source_chunk_id'],
-                    target_heading=data.get('target_heading', ''),
+                    source_chunk_id=data["source_chunk_id"],
+                    target_heading=data.get("target_heading", ""),
                 )
             )
 
