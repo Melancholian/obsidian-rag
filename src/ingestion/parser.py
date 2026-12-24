@@ -11,13 +11,14 @@ logger = logging.getLogger(__name__)
 class Parser:
     def __init__(self, dir_path: str | Path) -> None:
         self.dir_path = Path(dir_path).expanduser()
+        self._resolver = {}
         self.documents = []
 
     def get_relative_path(
         self, note_path: Path, dir_path: str | Path = ""
-    ) -> str:
+    ) -> Path:
         dir_path = Path(dir_path).expanduser() if dir_path else self.dir_path
-        return note_path.relative_to(dir_path).as_posix()
+        return note_path.relative_to(dir_path)
 
     def parse_frontmatter(self, text: str) -> tuple[str, dict]:
         """
@@ -45,6 +46,18 @@ class Parser:
 
         return body, frontmatter_metadata
 
+    def add_to_resolver(self, path: Path) -> None:
+        if self._resolver.get(path.name):
+            old_path = self._resolver[path.name] 
+            self._resolver[old_path] = old_path
+        self._resolver[path.name] = path.as_posix()
+
+    def resolve(self, name: str) -> str:
+        resolved = self._resolver.get(name)
+        if resolved is None:
+            raise ValueError(f"Note {name} cannot be resolved!")
+        return resolved
+
     def load_notes(self, dir_path: str | Path = "") -> list[Document]:
         dir_path = Path(dir_path).expanduser() if dir_path else self.dir_path
         logger.info("Loading files from %s...", dir_path)
@@ -67,12 +80,13 @@ class Parser:
                 Document(
                     page_content=text,
                     metadata={
-                        "source": self.get_relative_path(path),
+                        "source": self.get_relative_path(path).as_posix(),
                         "title": path.stem,
                         **frontmatter_metadata,
                     },
                 )
             )
+            self.add_to_resolver(self.get_relative_path(path))
             logger.debug("Parsed %s", self.get_relative_path(path))
 
         logger.info("Loaded %s documents", len(self.documents))

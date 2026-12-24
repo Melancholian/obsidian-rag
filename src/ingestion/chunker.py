@@ -1,6 +1,7 @@
 import logging
 import re
 
+from langchain_core.documents import Document
 from langchain_text_splitters import (
     MarkdownHeaderTextSplitter,
     RecursiveCharacterTextSplitter,
@@ -10,6 +11,8 @@ from tqdm import tqdm
 from core.ids import make_chunk_id
 
 logger = logging.getLogger(__name__)
+
+HEADER_LVLS = ("h1", "h2", "h3", "h4", "h5", "h6")
 
 
 class Chunker:
@@ -40,32 +43,53 @@ class Chunker:
             ],
         )
 
-    def extract_links(self, text: str) -> tuple[str, list[str]]:
+    def _extract_links(self, text: str) -> tuple[str, list[tuple[str, str]]]:
         """
         Returns body and extracted links list
         """
         wikilink_rx = re.compile(
             r"\[\[(?P<target>[^|\]#]+)"
-            r"(?:#[^|\]]+)?"
+            r"(?:#(?P<heading>[^|\]]+))?"
             r"(?:\|(?P<alias>[^\]]+))?"
             r"\]\]"
         )
 
+        # Set of link tuoles (file, heading)
         extracted_links = set()
 
         def replace_match(match: re.Match) -> str:
-            target = match.group("target").strip()
+            target = match.group("target")
             alias = match.group("alias")
+            heading = match.group("heading") or ""
 
             # Убираем вложения
             if not target.endswith(self.excluded_filetypes):
-                extracted_links.add(target + ".md")
+                extracted_links.add((target + ".md", heading))
 
             return alias.strip() if alias else target
 
         clean_text = wikilink_rx.sub(replace_match, text)
 
         return clean_text, list(extracted_links)
+    
+    def _build_metadata(self, chunk: Document, idx: int):
+        del chunk.metadata['title']
+
+        path = []
+        for h in HEADER_LVLS:
+            if chunk.metadata.get(h):
+                path.append(chunk.metadata[h])
+                del chunk.metadata[h]
+        chunk.metadata["heading_path"] = path
+        chunk.metadata["heading"] = path[-1] if path else ""
+        chunk.metadata["chunk_idx"] = idx
+
+        clean_text, links = self._extract_links(chunk.page_content)
+        chunk.page_content = clean_text
+        chunk.metadata["links"] = links
+        chunk.metadata["chunk_id"] = make_chunk_id(
+            chunk.metadata["source"], chunk.page_content
+        )
 
     def split_document(self, document):
         logger.debug("Spliting %s...", document.metadata["source"])
@@ -81,19 +105,14 @@ class Chunker:
             chunks = self.text_splitter.split_documents([section])
 
             for chunk in chunks:
-                clean_text, links = self.extract_links(chunk.page_content)
-                chunk.page_content = clean_text
-                chunk.metadata["links"] = links
-                chunk.metadata["chunk_id"] = make_chunk_id(
-                    chunk.metadata["source"], chunk.page_content
-                )
-                chunk.metadata["chunk_idx"] = chunk_idx
+                self._build_metadata(chunk, chunk_idx)
+
                 logger.debug(
                     "Chunk %s with %d links",
                     chunk.metadata["chunk_id"],
-                    len(links),
+                    len(chunk.metadata["links"]),
                 )
-                for link in links:
+                for link in chunk.metadata["links"]:
                     logger.debug("Extracted link to %s", link)
 
                 total_chunks.append(chunk)

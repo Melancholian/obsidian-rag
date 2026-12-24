@@ -45,6 +45,7 @@ class LanceDBStore:
             "id": doc.metadata["chunk_id"],
             "source": doc.metadata["source"],
             "chunk_idx": doc.metadata["chunk_idx"],
+            "heading": doc.metadata["heading"],
             "dense": np.asarray(dense, dtype=np.float32).tolist(),
             "sparse": json.dumps(
                 {str(k): float(v) for k, v in sparse.items()}
@@ -60,6 +61,7 @@ class LanceDBStore:
                 pa.field("id", pa.string()),
                 pa.field("source", pa.string()),
                 pa.field("chunk_idx", pa.int32()),
+                pa.field("heading", pa.string()),
                 pa.field("dense", pa.list_(pa.float32(), dim)),
                 pa.field("sparse", pa.string()),
                 pa.field("text", pa.string()),

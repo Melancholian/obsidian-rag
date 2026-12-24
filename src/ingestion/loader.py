@@ -57,18 +57,17 @@ class Loader:
             chunks = self.chunker.split_documents(batch)
             self.vectorstore.add_notes(chunks)
 
-            # TODO: Resolve links and target_headings!
             for chunk in chunks:
                 chunk_id = chunk.metadata['chunk_id']
                 source = chunk.metadata['source']
                 links = chunk.metadata['links']
-                for link in links:
+                for target_note, target_heading in links:
                     self.graph.add_link(
                         NoteLink(
                             source,
-                            link,
+                            self.parser.resolve(target_note),
                             chunk_id,
-                            '',
+                            target_heading,
                         )
                     )
         self.graph.write_to_gml(str(self.graph_path))
